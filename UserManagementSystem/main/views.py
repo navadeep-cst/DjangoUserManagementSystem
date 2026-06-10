@@ -4,12 +4,24 @@ from django.contrib.auth import login, logout, authenticate
 from django.contrib.auth.decorators import login_required, permission_required
 from django.contrib.auth.models import User, Group
 from .models import Post
+from django.contrib.auth.forms import PasswordChangeForm
+from django.contrib.auth import update_session_auth_hash
 
 # Create your views here.
 
 @login_required(login_url="/login")  
 def home(request):
     posts = Post.objects.all()
+
+    view_count = request.session.get('view_count', 0)
+    if request.method == "GET":
+        
+        
+        # 2. Increment the session tracking variable
+        view_count = view_count + 1
+        
+        # 3. Save it back into the encrypted session dictionary
+        request.session['view_count'] = view_count
 
     if request.method == "POST":
         post_id = request.POST.get("post-id")
@@ -38,7 +50,7 @@ def home(request):
                 
                 return redirect('home')
 
-    return render(request, 'main/home.html', {"posts": posts}) 
+    return render(request, 'main/home.html', {"posts": posts,"view_count": view_count}) 
 
 
 @login_required(login_url="/login")  
@@ -54,6 +66,19 @@ def create_post(request):
     else:
         form = PostForm()  
     return render(request, 'registration/create_post.html', {"form": form})
+
+@login_required(login_url="/login")
+def change_password(request):
+    if request.method == 'POST':
+        form = PasswordChangeForm(user=request.user, data=request.POST)
+        if form.is_valid():
+            form.save() #or request.user.save()
+            update_session_auth_hash(request, form.user)
+            return redirect("/home")
+    
+    if request.method == 'GET':
+        form = PasswordChangeForm(user=request.user)
+    return render(request, 'registration/change_password.html', {"form":form})
 
 
 def sign_up(request):
